@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>증강 알까기</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Serif KR',serif;background:#0a0a0a;color:#fff;overflow:hidden;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
+#fire-canvas{position:fixed;bottom:0;left:0;width:100%;height:240px;pointer-events:none;z-index:0}
+.screen{display:none;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;position:absolute;top:0;left:0;z-index:10}
+.screen.active{display:flex}
+/* MAIN */
+#main-screen{gap:40px}
+.main-title{font-size:clamp(36px,6vw,66px);font-weight:900;letter-spacing:6px;color:#fff;text-shadow:0 0 20px rgba(255,100,0,.9),0 0 60px rgba(255,50,0,.5);animation:flicker 2.5s ease-in-out infinite}
+@keyframes flicker{0%,100%{text-shadow:0 0 20px rgba(255,100,0,.9),0 0 60px rgba(255,50,0,.5)}50%{text-shadow:0 0 35px rgba(255,160,0,1),0 0 90px rgba(255,70,0,.7)}}
+.main-btns{display:flex;flex-direction:column;gap:16px}
+.main-btn{padding:16px 72px;font-size:20px;font-family:'Noto Serif KR',serif;font-weight:700;letter-spacing:4px;background:rgba(0,0,0,.75);color:#fff;border:2px solid rgba(255,120,0,.6);cursor:pointer;transition:all .2s}
+.main-btn:hover{background:rgba(255,80,0,.25);border-color:#ffaa00;color:#ffd700;box-shadow:0 0 24px rgba(255,100,0,.4);transform:translateY(-2px)}
+/* LOBBY */
+#lobby-screen{gap:16px}
+.lobby-panel{background:rgba(8,8,8,.92);border:1.5px solid rgba(255,120,0,.4);padding:32px 48px;min-width:360px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.lobby-heading{font-size:22px;font-weight:700;color:#ffaa00;letter-spacing:3px}
+.code-display{font-size:44px;font-weight:900;letter-spacing:12px;color:#ffd700;text-shadow:0 0 20px rgba(255,215,0,.6);padding:10px 24px;border:2px solid rgba(255,215,0,.4);background:rgba(255,215,0,.05)}
+.code-input{font-size:36px;font-weight:900;letter-spacing:10px;text-align:center;width:220px;background:rgba(255,255,255,.05);border:2px solid rgba(255,120,0,.5);color:#ffd700;padding:10px;outline:none;font-family:'Noto Serif KR',serif;text-transform:uppercase}
+.code-input:focus{border-color:#ffaa00}
+.lobby-label{font-size:13px;color:rgba(255,255,255,.5);letter-spacing:1px}
+.player-row{display:flex;gap:28px}
+.p-slot{display:flex;flex-direction:column;align-items:center;gap:6px}
+.p-stone{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:900;border:2.5px solid rgba(255,255,255,.3)}
+.p-stone.black{background:#111;color:#fff;border-color:#555}
+.p-stone.white{background:#f0ede8;color:#111;border-color:#ccc}
+.p-stone.empty{background:rgba(255,255,255,.05);color:rgba(255,255,255,.2);border-color:rgba(255,255,255,.1)}
+.p-label{font-size:11px;color:rgba(255,255,255,.4);letter-spacing:1px}
+.action-btn{padding:11px 40px;font-size:15px;font-family:'Noto Serif KR',serif;font-weight:700;letter-spacing:2px;background:rgba(255,80,0,.2);color:#fff;border:1.5px solid rgba(255,120,0,.6);cursor:pointer;transition:all .2s}
+.action-btn:hover{background:rgba(255,80,0,.4);box-shadow:0 0 16px rgba(255,80,0,.3)}
+.action-btn.primary{background:rgba(255,120,0,.35);border-color:#ffaa00;font-size:18px;padding:14px 56px}
+.action-btn.primary:hover{background:rgba(255,150,0,.5)}
+.action-btn.ghost{background:transparent;border-color:rgba(255,255,255,.2);color:rgba(255,255,255,.5)}
+.action-btn.ghost:hover{border-color:rgba(255,255,255,.4);color:#fff;background:rgba(255,255,255,.05)}
+.action-btn.done{background:rgba(0,180,60,.3);border-color:rgba(0,220,80,.6);color:#0f0}
+.action-btn:disabled{opacity:.35;cursor:default}
+.err-msg{color:#ff4422;font-size:13px;min-height:18px;letter-spacing:1px}
+/* SETUP */
+#setup-screen{flex-direction:column;gap:10px;padding:16px;overflow:auto}
+.setup-top{display:flex;align-items:center;gap:16px;font-size:14px;color:rgba(255,255,255,.7)}
+.color-badge{padding:4px 18px;border-radius:20px;font-size:13px;font-weight:700;letter-spacing:1px}
+.color-badge.black{background:#222;color:#fff;border:1.5px solid #666}
+.color-badge.white{background:#f0ede8;color:#111;border:1.5px solid #999}
+.board-area{display:flex;flex-direction:column;align-items:center;gap:5px}
+.zone-tag{font-size:11px;letter-spacing:2px;padding:3px 14px;border-radius:10px}
+.zone-tag.opp{background:rgba(200,50,50,.2);color:#ff8888;border:1px solid rgba(200,50,50,.3)}
+.zone-tag.mine{background:rgba(50,120,200,.2);color:#88aaff;border:1px solid rgba(50,120,200,.3)}
+canvas.board-cv{border:2px solid rgba(255,120,0,.5);box-shadow:0 0 30px rgba(255,80,0,.15)}
+.stones-left{font-size:14px;color:rgba(255,255,255,.7);letter-spacing:1px}
+.stones-left span{color:#ffd700;font-weight:700}
+/* AUGMENT */
+#augment-screen{gap:16px;padding:20px}
+.aug-heading{font-size:26px;font-weight:900;letter-spacing:4px;color:#ffd700;text-shadow:0 0 20px rgba(255,200,0,.5)}
+.aug-sub{font-size:13px;color:rgba(255,255,255,.6);letter-spacing:1px;text-align:center;max-width:600px}
+.aug-cards{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;max-width:700px}
+.aug-card{width:195px;background:rgba(15,15,15,.95);border:2px solid rgba(255,120,0,.35);padding:18px 14px;cursor:pointer;transition:all .2s;display:flex;flex-direction:column;gap:8px}
+.aug-card:hover:not(.disabled){border-color:#ffd700;box-shadow:0 0 20px rgba(255,200,0,.3);transform:translateY(-3px)}
+.aug-card.selected{border-color:#ffd700;background:rgba(255,200,0,.1);cursor:default}
+.aug-card.disabled{opacity:.35;cursor:default;pointer-events:none}
+.aug-icon{font-size:30px;text-align:center}
+.aug-name{font-size:14px;font-weight:700;letter-spacing:1px;color:#ffd700}
+.aug-desc{font-size:11px;color:rgba(255,255,255,.6);line-height:1.6}
+.aug-status{font-size:14px;color:rgba(255,255,255,.5);letter-spacing:1px;min-height:20px;text-align:center}
+/* GAME */
+#game-screen{flex-direction:column;gap:8px;padding:14px}
+.game-top{display:flex;align-items:center;gap:16px;width:100%;justify-content:center;flex-wrap:wrap}
+.turn-pill{padding:6px 22px;font-size:14px;font-weight:700;letter-spacing:2px;border-radius:20px;border:1.5px solid rgba(255,120,0,.5);background:rgba(0,0,0,.5);transition:all .3s}
+.turn-pill.my-turn{background:rgba(255,180,0,.2);border-color:#ffd700;color:#ffd700;animation:turnPulse 1.5s ease-in-out infinite}
+@keyframes turnPulse{0%,100%{box-shadow:0 0 10px rgba(255,200,0,.3)}50%{box-shadow:0 0 28px rgba(255,200,0,.65)}}
+.stone-count{display:flex;gap:14px;font-size:13px;color:rgba(255,255,255,.7)}
+.sc{display:flex;align-items:center;gap:5px}
+.sc-dot{width:13px;height:13px;border-radius:50%;border:1.5px solid #666}
+.sc-dot.b{background:#111}.sc-dot.w{background:#f0ede8}
+.aug-badge{font-size:12px;padding:3px 10px;border:1px solid rgba(255,200,0,.5);border-radius:12px;color:#ffd700;background:rgba(255,200,0,.08)}
+.game-msg{font-size:13px;color:rgba(255,255,255,.5);letter-spacing:1px;min-height:18px;text-align:center}
+/* MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:999}
+.modal-box{background:#0d0d0d;border:2px solid rgba(255,120,0,.5);padding:48px 64px;text-align:center;box-shadow:0 0 60px rgba(255,80,0,.2)}
+.modal-box h2{font-size:38px;font-weight:900;margin-bottom:12px;letter-spacing:4px}
+.modal-box p{font-size:15px;color:rgba(255,255,255,.5);margin-bottom:24px}
+/* WIND OVERLAY */
+#wind-btns{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:10px;z-index:500;background:rgba(0,0,0,.9);padding:28px;border:2px solid rgba(255,120,0,.6)}
+</style>
+</head>
+<body>
+<canvas id="fire-canvas"></canvas>
+
+<div id="main-screen" class="screen active">
+  <div class="main-title">증강 알까기</div>
+  <div class="main-btns">
+    <button class="main-btn" onclick="showCreate()">방 만들기</button>
+    <button class="main-btn" onclick="showJoin()">방 입장하기</button>
+  </div>
+</div>
+
+<div id="lobby-screen" class="screen">
+  <div class="lobby-panel" id="lobby-panel"></div>
+  <button class="action-btn ghost" onclick="goMain()" style="margin-top:10px">← 돌아가기</button>
+  <div class="err-msg" id="lobby-err"></div>
+</div>
+
+<div id="setup-screen" class="screen">
+  <div class="setup-top">
+    <span>돌 배치</span>
+    <span class="color-badge" id="my-color-badge"></span>
+    <span style="color:rgba(255,255,255,.45);font-size:13px" id="setup-info-text">하단 영역에 돌 5개 배치</span>
+  </div>
+  <div class="board-area">
+    <div class="zone-tag opp">상대 영역</div>
+    <canvas id="setup-canvas" class="board-cv" width="460" height="460"></canvas>
+    <div class="zone-tag mine">내 영역 — 클릭 배치 · 다시 클릭 취소</div>
+  </div>
+  <div class="stones-left">남은 돌: <span id="stones-left-n">5</span>개</div>
+  <button class="action-btn primary" id="ready-btn" onclick="submitReady()" disabled>준비 완료</button>
+  <div class="err-msg" id="setup-err"></div>
+</div>
+
+<div id="augment-screen" class="screen">
+  <div class="aug-heading">⚡ 증강 선택</div>
+  <div class="aug-sub" id="aug-sub">3가지 중 하나를 선택하세요</div>
+  <div class="aug-cards" id="aug-cards"></div>
+  <div class="aug-status" id="aug-status"></div>
+</div>
+
+<div id="game-screen" class="screen">
+  <div class="game-top">
+    <div class="turn-pill" id="turn-pill">⏳ 대기 중</div>
+    <div class="stone-count">
+      <div class="sc"><div class="sc-dot b"></div><span id="cnt-b">5</span></div>
+      <div class="sc"><div class="sc-dot w"></div><span id="cnt-w">5</span></div>
+    </div>
+    <div class="aug-badge" id="my-aug-badge"></div>
+    <div class="aug-badge" id="opp-aug-badge" style="opacity:.6"></div>
+  </div>
+  <div style="position:relative;display:inline-block">
+    <canvas id="game-canvas" class="board-cv" width="460" height="460"></canvas>
+  </div>
+  <div class="game-msg" id="game-msg">돌을 드래그해서 튕기세요</div>
+</div>
+
+<script>
+/* ============================================================ FIRE */
+(()=>{
+  const cv=document.getElementById('fire-canvas'),ctx=cv.getContext('2d');
+  let W,H; const P=[];
+  function resize(){W=cv.width=innerWidth;H=cv.height=240;} resize();
+  window.addEventListener('resize',resize);
+  function spawn(){P.push({x:Math.random()*W,y:H,vx:(Math.random()-.5)*.8,vy:-(Math.random()*2+1),life:1,decay:Math.random()*.018+.007,r:Math.random()*22+8,hue:Math.random()*40});}
+  function frame(){
+    ctx.clearRect(0,0,W,H);
+    const g=ctx.createLinearGradient(0,H*.35,0,H);
+    g.addColorStop(0,'rgba(255,80,0,0)');g.addColorStop(.6,'rgba(255,55,0,.2)');g.addColorStop(1,'rgba(160,15,0,.6)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    for(let i=P.length-1;i>=0;i--){
+      const p=P[i];p.x+=p.vx+Math.sin(Date.now()*.0012+i)*.28;p.y+=p.vy;p.vy*=.997;p.r*=.993;p.life-=p.decay;
+      if(p.life<=0||p.y<-20){P.splice(i,1);continue;}
+      const gr=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);
+      gr.addColorStop(0,`hsla(${p.hue+30},100%,90%,${p.life*.9})`);gr.addColorStop(.4,`hsla(${p.hue+10},100%,58%,${p.life*.7})`);
+      gr.addColorStop(.78,`hsla(${p.hue},100%,38%,${p.life*.35})`);gr.addColorStop(1,`hsla(${p.hue},100%,18%,0)`);
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=gr;ctx.fill();
+    }
+    for(let i=0;i<8;i++) if(P.length<250) spawn();
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+/* ============================================================ SUPABASE CONFIG
+   ▼▼▼ 아래 두 값을 본인 Supabase 프로젝트 설정으로 교체하세요 ▼▼▼
+   https://supabase.com → 프로젝트 → Settings → API
+============================================================ */
+const SUPABASE_URL  = 'https://ybsmnpuaqobtcmciwiuq.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlic21ucHVhcW9idGNtY2l3aXVxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4MjQxOTcsImV4cCI6MjA5NjQwMDE5N30.ayy8rmbm6YeHSq5rpodz34Gej2Hci_GB7rxlbt4LEVU';
+
+/* ============================================================ SUPABASE CLIENT */
+let _sb = null;
+async function getSB(){
+  if(_sb)return _sb;
+  await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js');
+  _sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+  return _sb;
+}
+function loadScript(src){
+  return new Promise((res,rej)=>{
+    if(document.querySelector(`script[src="${src}"]`)){res();return;}
+    const s=document.createElement('script');
+    s.src=src; s.onload=res; s.onerror=rej;
+    document.head.appendChild(s);
+  });
+}
+
+async function saveRoom(room){
+  try{
+    const sb=await getSB();
+    await sb.from('rooms').upsert({code:room.code, data:room},{onConflict:'code'});
+  }catch(e){console.error('saveRoom failed',e);}
+}
+async function loadRoom(code){
+  try{
+    const sb=await getSB();
+    const {data,error}=await sb.from('rooms').select('data').eq('code',code).single();
+    if(error||!data)return null;
+    return data.data;
+  }catch(e){console.error('loadRoom failed',e);}
+  return null;
+}
+
+/* ============================================================ CONSTANTS */
+const BN=9, BPX=460, CELL=BPX/(BN+1), R=CELL*.38;
+const MY_ZONE_MIN=6; // rows 6-9 = my placement zone
+const FRICTION=0.975, STOP=0.12, MAX_F=300, LAUNCH=0.065;
+const BMIN=CELL*0.3, BMAX=(BN+0.7)*CELL;
+
+const ALL_AUGS=[
+  {id:'recruit',  icon:'🪖',name:'신병',      desc:'내 영역 중앙에 돌 1개를 즉시 추가한다.'},
+  {id:'suicider', icon:'💣',name:'자폭병',     desc:'내 돌 하나를 자폭병으로 지정. 상대 돌에 닿으면 폭발해 주변을 강하게 밀어낸다.'},
+  {id:'barricade',icon:'🧱',name:'바리케이트', desc:'가로 3칸 방벽을 원하는 위치에 설치. 돌이 방벽을 통과할 수 없다.'},
+  {id:'king',     icon:'👑',name:'왕을 지켜라',desc:'돌 하나를 왕으로 지정. 왕이 살아있으면 밀려난 내 돌이 재생성. 왕이 탈락하면 즉시 패배.'},
+  {id:'westwind', icon:'💨',name:'서풍',        desc:'방향을 지정. 1턴 후부터 매 턴 모든 돌을 그 방향으로 한 칸씩 밀어낸다.'},
+  {id:'magnet',   icon:'🧲',name:'강자성체',    desc:'내 돌 하나를 강자성체로 지정. 매 턴 2칸 이내 상대 돌을 1칸씩 끌어당긴다.'},
+];
+
+/* ============================================================ STATE */
+let G={
+  roomCode:'',myRole:null,myColor:null,
+  myPlaced:[], allStones:[], barriers:[],
+  myAug:null, oppAug:null, augOffers:[],
+  augState:null,      // {windDir,windActive,oppWindDir,oppWindActive}
+  currentTurn:'white',winner:null,
+  dragging:null, isAnimating:false,
+};
+let pollTimer=null;
+
+/* ============================================================ UTILS */
+function uid(){return Math.random().toString(36).slice(2);}
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+function showErr(id,msg){const el=document.getElementById(id);if(!el)return;el.textContent=msg;setTimeout(()=>{if(el)el.textContent='';},2500);}
+function goMain(){
+  clearInterval(pollTimer);
+  G={roomCode:'',myRole:null,myColor:null,myPlaced:[],allStones:[],barriers:[],myAug:null,oppAug:null,augOffers:[],augState:null,currentTurn:'white',winner:null,dragging:null,isAnimating:false};
+  showScreen('main-screen');
+}
+function genCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:4},()=>c[Math.floor(Math.random()*c.length)]).join('');}
+function rkey(code){return 'jjukgi4_'+code;}
+// saveRoom and loadRoom defined above in Supabase section
+
+/* ============================================================ LOBBY */
+function showCreate(){
+  const code=genCode(); G.roomCode=code; G.myRole='host';
+  const room={code,hostJoined:true,guestJoined:false,hostReady:false,guestReady:false,hostReadyStones:null,guestReadyStones:null,gameStarted:false,hostColor:null,guestColor:null,hostAug:null,guestAug:null,hostAugSetup:null,guestAugSetup:null,pendingShot:null,pendingShotSeen:false,lastMove:null,ts:Date.now()};
+  saveRoom(room);
+  document.getElementById('lobby-panel').innerHTML=`
+    <div class="lobby-heading">방 만들기</div>
+    <div class="lobby-label">상대에게 코드를 알려주세요</div>
+    <div class="code-display">${code}</div>
+    <button class="action-btn" onclick="navigator.clipboard.writeText('${code}').then(()=>alert('복사됨!'))">코드 복사</button>
+    <div class="player-row">
+      <div class="p-slot"><div class="p-stone black">방</div><div class="p-label">나 (방장)</div></div>
+      <div class="p-slot"><div class="p-stone empty" id="guest-stone">?</div><div class="p-label" id="guest-label">대기 중...</div></div>
+    </div>
+    <div id="start-area"></div>`;
+  showScreen('lobby-screen');
+  clearInterval(pollTimer);
+  pollTimer=setInterval(async()=>{
+    const r=await loadRoom(G.roomCode); if(!r)return;
+    if(r.gameStarted){clearInterval(pollTimer);enterSetup(r);return;}
+    if(r.guestJoined){
+      const gs=document.getElementById('guest-stone'),gl=document.getElementById('guest-label');
+      if(gs){gs.className='p-stone white';gs.textContent='손';}if(gl)gl.textContent='상대 입장!';
+      const sa=document.getElementById('start-area');
+      if(sa&&!sa.querySelector('button'))sa.innerHTML=`<button class="action-btn primary" onclick="startGame()">게임 시작!</button>`;
+    }
+  },1500);
+}
+function showJoin(){
+  G.myRole='guest';
+  document.getElementById('lobby-panel').innerHTML=`
+    <div class="lobby-heading">방 입장하기</div>
+    <div class="lobby-label">방 코드 4자리 입력</div>
+    <input class="code-input" id="code-input" maxlength="4" placeholder="XXXX" oninput="this.value=this.value.toUpperCase()">
+    <button class="action-btn primary" onclick="joinRoom()">입장하기</button>`;
+  showScreen('lobby-screen');
+}
+async function joinRoom(){
+  const code=(document.getElementById('code-input')?.value||'').trim().toUpperCase();
+  if(code.length!==4){showErr('lobby-err','코드 4자리를 입력하세요');return;}
+  const room=await loadRoom(code);
+  if(!room){showErr('lobby-err','방을 찾을 수 없습니다');return;}
+  if(room.guestJoined){showErr('lobby-err','이미 가득 찬 방입니다');return;}
+  G.roomCode=code;
+  room.guestJoined=true; await saveRoom(room);
+  document.getElementById('lobby-panel').innerHTML=`
+    <div class="lobby-heading">입장 완료!</div>
+    <div class="code-display">${code}</div>
+    <div class="player-row">
+      <div class="p-slot"><div class="p-stone black">방</div><div class="p-label">방장</div></div>
+      <div class="p-slot"><div class="p-stone white">나</div><div class="p-label">나</div></div>
+    </div>
+    <div class="lobby-label">방장이 시작하길 기다리는 중...</div>`;
+  clearInterval(pollTimer);
+  pollTimer=setInterval(async()=>{const r=await loadRoom(G.roomCode);if(r&&r.gameStarted){clearInterval(pollTimer);enterSetup(r);}},1500);
+}
+async function startGame(){
+  const room=await loadRoom(G.roomCode);
+  if(!room||!room.guestJoined){alert('상대방이 아직 없습니다');return;}
+  const flip=Math.random()<.5;
+  room.hostColor=flip?'black':'white'; room.guestColor=flip?'white':'black';
+  room.gameStarted=true; await saveRoom(room); enterSetup(room);
+}
+
+/* ============================================================ SETUP */
+function enterSetup(room){
+  G.myColor=G.myRole==='host'?room.hostColor:room.guestColor;
+  G.myPlaced=[];
+  const badge=document.getElementById('my-color-badge');
+  if(badge){badge.className='color-badge '+G.myColor;badge.textContent=G.myColor==='black'?'흑돌 ●':'백돌 ○';}
+  updateStonesLeft(); showScreen('setup-screen'); initSetupCanvas();
+  clearInterval(pollTimer);
+  pollTimer=setInterval(async()=>{
+    const r=await loadRoom(G.roomCode);
+    if(r&&r.hostReady&&r.guestReady){clearInterval(pollTimer);enterAugmentPhase(r);}
+  },1500);
+}
+function initSetupCanvas(){
+  const cv=document.getElementById('setup-canvas'); if(!cv)return;
+  drawSetup();
+  cv.onclick=e=>{
+    const rect=cv.getBoundingClientRect();
+    const gx=Math.round((e.clientX-rect.left)/CELL), gy=Math.round((e.clientY-rect.top)/CELL);
+    if(gx<1||gx>BN||gy<1||gy>BN)return;
+    if(gy<MY_ZONE_MIN){showErr('setup-err','자신의 영역(하단)에만 배치 가능합니다');return;}
+    const idx=G.myPlaced.findIndex(s=>s.gx===gx&&s.gy===gy);
+    if(idx!==-1)G.myPlaced.splice(idx,1);
+    else if(G.myPlaced.length>=5){showErr('setup-err','돌을 클릭해 제거 후 재배치');return;}
+    else G.myPlaced.push({gx,gy});
+    updateStonesLeft(); drawSetup();
+  };
+}
+function updateStonesLeft(){
+  const el=document.getElementById('stones-left-n'); if(el)el.textContent=5-G.myPlaced.length;
+  const btn=document.getElementById('ready-btn'); if(btn)btn.disabled=G.myPlaced.length!==5;
+}
+function drawSetup(){
+  const cv=document.getElementById('setup-canvas'); if(!cv)return;
+  const ctx=cv.getContext('2d'); drawBoardBase(ctx);
+  ctx.fillStyle='rgba(200,60,60,.07)'; ctx.fillRect(CELL*.5,CELL*.5,BN*CELL,(MY_ZONE_MIN-1.5)*CELL);
+  ctx.fillStyle='rgba(60,130,220,.09)'; ctx.fillRect(CELL*.5,(MY_ZONE_MIN-1.5)*CELL,BN*CELL,(BN-MY_ZONE_MIN+2.5)*CELL);
+  ctx.save(); ctx.strokeStyle='rgba(255,130,0,.7)'; ctx.lineWidth=2; ctx.setLineDash([8,5]);
+  const dy=(MY_ZONE_MIN-1)*CELL;
+  ctx.beginPath(); ctx.moveTo(CELL*.5,dy); ctx.lineTo(BPX-CELL*.5,dy); ctx.stroke();
+  ctx.setLineDash([]); ctx.restore();
+  G.myPlaced.forEach(s=>drawStoneAt(ctx,s.gx*CELL,s.gy*CELL,G.myColor,null));
+}
+async function submitReady(){
+  if(G.myPlaced.length!==5)return;
+  const room=await loadRoom(G.roomCode); if(!room)return;
+  const stones=G.myPlaced.map(s=>({gx:s.gx,gy:s.gy,color:G.myColor}));
+  if(G.myRole==='host'){room.hostReady=true;room.hostReadyStones=stones;}
+  else{room.guestReady=true;room.guestReadyStones=stones;}
+  await saveRoom(room);
+  const btn=document.getElementById('ready-btn');
+  if(btn){btn.textContent='준비 완료 ✓';btn.classList.add('done');btn.disabled=true;}
+  document.getElementById('setup-info-text').textContent='상대방을 기다리는 중...';
+}
+
+/* ============================================================ AUGMENT PHASE */
+function pickRandomAugs(n){return [...ALL_AUGS].sort(()=>Math.random()-.5).slice(0,n);}
+
+function enterAugmentPhase(room){
+  G.myColor=G.myRole==='host'?room.hostColor:room.guestColor;
+  G.augOffers=pickRandomAugs(3); G.myAug=null; G.oppAug=null;
+  const cards=document.getElementById('aug-cards');
+  cards.innerHTML=G.augOffers.map((a,i)=>`
+    <div class="aug-card" id="augcard-${i}" onclick="chooseAug(${i})">
+      <div class="aug-icon">${a.icon}</div>
+      <div class="aug-name">${a.name}</div>
+      <div class="aug-desc">${a.desc}</div>
+    </div>`).join('');
+  document.getElementById('aug-sub').textContent='3가지 중 하나를 선택하세요';
+  document.getElementById('aug-status').textContent='';
+  showScreen('augment-screen');
+  clearInterval(pollTimer);
+  pollTimer=setInterval(async()=>{
+    const r=await loadRoom(G.roomCode); if(!r)return;
+    if(r.hostAug&&r.guestAug){
+      clearInterval(pollTimer);
+      G.myAug=G.myRole==='host'?r.hostAug:r.guestAug;
+      G.oppAug=G.myRole==='host'?r.guestAug:r.hostAug;
+      enterAugSetup(r);
+    }
+  },1500);
+}
+
+async function chooseAug(idx){
+  if(G.myAug)return;
+  G.myAug=G.augOffers[idx];
+  document.querySelectorAll('.aug-card').forEach((c,i)=>{
+    c.classList.add(i===idx?'selected':'disabled');
+  });
+  document.getElementById('aug-sub').textContent=`✓ ${G.myAug.icon} ${G.myAug.name} 선택됨`;
+  document.getElementById('aug-status').textContent='⏳ 상대방도 선택 중...';
+  const room=await loadRoom(G.roomCode); if(!room)return;
+  if(G.myRole==='host')room.hostAug=G.myAug; else room.guestAug=G.myAug;
+  await saveRoom(room);
+}
+
+/* ============================================================ AUGMENT SETUP — interactive placement */
+function enterAugSetup(room){
+  // Build stones from placement data
+  const oppColor=G.myColor==='black'?'white':'black';
+  const myRaw=G.myRole==='host'?room.hostReadyStones:room.guestReadyStones;
+  const oppRaw=G.myRole==='host'?room.guestReadyStones:room.hostReadyStones;
+  G.allStones=[
+    ...myRaw.map(s=>({id:uid(),px:s.gx*CELL,py:s.gy*CELL,color:G.myColor,owner:'me',tag:null})),
+    ...oppRaw.map(s=>({id:uid(),px:s.gx*CELL,py:(BN+1-s.gy)*CELL,color:oppColor,owner:'opp',tag:null})),
+  ];
+  G.barriers=[];
+  G.augState={windDir:null,windActive:false,windTurns:0,oppWindDir:null,oppWindActive:false,oppWindTurns:0};
+
+  // Recruit: add extra stone immediately
+  if(G.myAug.id==='recruit'){
+    G.allStones.push({id:uid(),px:BPX/2,py:(MY_ZONE_MIN+1)*CELL,color:G.myColor,owner:'me',tag:null});
+  }
+
+  // Interactive augs need the board
+  if(['suicider','king','magnet','barricade','westwind'].includes(G.myAug.id)){
+    showScreen('game-screen');
+    drawGame();
+    document.getElementById('game-msg').textContent=getAugPrompt();
+    document.getElementById('turn-pill').textContent='⚡ 증강 설정';
+    document.getElementById('turn-pill').classList.remove('my-turn');
+    setupAugInteraction();
+  } else {
+    broadcastAugSetup();
+  }
+}
+
+function getAugPrompt(){
+  const a=G.myAug;
+  if(a.id==='suicider')return '💣 내 돌(아래쪽)을 클릭해 자폭병으로 지정하세요';
+  if(a.id==='king')return '👑 내 돌(아래쪽)을 클릭해 왕으로 지정하세요';
+  if(a.id==='magnet')return '🧲 내 돌(아래쪽)을 클릭해 강자성체로 지정하세요';
+  if(a.id==='barricade')return '🧱 방벽 중심 위치를 클릭하세요 (가로 3칸)';
+  if(a.id==='westwind')return '💨 방향 버튼을 선택하세요';
+  return '';
+}
+
+function setupAugInteraction(){
+  const cv=document.getElementById('game-canvas');
+  cv.onclick=null;
+  if(G.myAug.id==='westwind'){
+    showWindButtons();
+    return;
+  }
+  if(G.myAug.id==='barricade'){
+    cv.onclick=e=>{
+      const rect=cv.getBoundingClientRect();
+      const cx=e.clientX-rect.left, cy=e.clientY-rect.top;
+      const gx=Math.round(cx/CELL), gy=Math.round(cy/CELL);
+      if(gx<2||gx>BN-1||gy<1||gy>BN)return;
+      G.barriers=[
+        {px:(gx-1)*CELL,py:gy*CELL},
+        {px:gx*CELL,     py:gy*CELL},
+        {px:(gx+1)*CELL, py:gy*CELL},
+      ];
+      cv.onclick=null;
+      drawGame();
+      broadcastAugSetup();
+    };
+    return;
+  }
+  // Stone-tag augs
+  cv.onclick=e=>{
+    const rect=cv.getBoundingClientRect();
+    const cx=e.clientX-rect.left, cy=e.clientY-rect.top;
+    const stone=G.allStones.find(s=>s.owner==='me'&&Math.hypot(s.px-cx,s.py-cy)<R*1.8);
+    if(!stone)return;
+    stone.tag=G.myAug.id;
+    cv.onclick=null;
+    drawGame();
+    broadcastAugSetup();
+  };
+}
+
+function showWindButtons(){
+  document.getElementById('wind-btns')?.remove();
+  const div=document.createElement('div');
+  div.id='wind-btns';
+  div.innerHTML=`
+    <div style="color:#ffd700;font-weight:700;margin-bottom:8px;letter-spacing:2px">💨 서풍 방향 선택</div>
+    <button class="action-btn" onclick="pickWind('up')">⬆ 위</button>
+    <div style="display:flex;gap:10px">
+      <button class="action-btn" onclick="pickWind('left')">⬅ 왼쪽</button>
+      <button class="action-btn" onclick="pickWind('right')">오른쪽 ➡</button>
+    </div>
+    <button class="action-btn" onclick="pickWind('down')">⬇ 아래</button>`;
+  document.body.appendChild(div);
+}
+async function pickWind(dir){
+  document.getElementById('wind-btns')?.remove();
+  G.augState.windDir=dir; G.augState.windActive=false; // activates after 1 turn
+  drawGame(); broadcastAugSetup();
+}
+
+async function broadcastAugSetup(){
+  showScreen('augment-screen');
+  document.getElementById('aug-sub').textContent=`✓ ${G.myAug.icon} ${G.myAug.name} 설정 완료`;
+  document.getElementById('aug-status').textContent='⏳ 상대방의 증강 설정을 기다리는 중...';
+
+  const room=await loadRoom(G.roomCode); if(!room)return;
+  const mySetup={
+    stones:G.allStones.filter(s=>s.owner==='me'),
+    barriers:G.barriers,
+    augState:G.augState,
+    done:true,
+  };
+  if(G.myRole==='host')room.hostAugSetup=mySetup; else room.guestAugSetup=mySetup;
+  await saveRoom(room);
+
+  clearInterval(pollTimer);
+  pollTimer=setInterval(async()=>{
+    const r=await loadRoom(G.roomCode); if(!r)return;
+    const myS=G.myRole==='host'?r.hostAugSetup:r.guestAugSetup;
+    const opS=G.myRole==='host'?r.guestAugSetup:r.hostAugSetup;
+    if(!myS?.done||!opS?.done)return;
+    clearInterval(pollTimer);
+
+    // Merge opponent stones (mirror Y)
+    const oppColor=G.myColor==='black'?'white':'black';
+    const oppStones=opS.stones.map(s=>({
+      ...s, owner:'opp', color:oppColor,
+      py: BPX - s.py, // mirror Y
+    }));
+    // Opp barriers (mirror Y)
+    const oppBarriers=(opS.barriers||[]).map(b=>({...b,py:BPX-b.py,owner:'opp'}));
+
+    // Merge opp windDir (mirror direction)
+    const mirrorDir={up:'down',down:'up',left:'right',right:'left'};
+    G.augState.oppWindDir=opS.augState.windDir?mirrorDir[opS.augState.windDir]:null;
+    G.augState.oppWindActive=opS.augState.windActive;
+    G.augState.oppWindTurns=opS.augState.windTurns||0;
+
+    G.allStones=[...G.allStones.filter(s=>s.owner==='me'), ...oppStones];
+    G.barriers=[...G.barriers.map(b=>({...b,owner:'me'})), ...oppBarriers];
+
+    enterGame();
+  },1500);
+}
+
+/* ============================================================ GAME */
+function enterGame(){
+  G.currentTurn='white'; G.winner=null; G.dragging=null; G.isAnimating=false;
+  showScreen('game-screen');
+  const myBadge=document.getElementById('my-aug-badge');
+  const opBadge=document.getElementById('opp-aug-badge');
+  if(myBadge)myBadge.textContent=G.myAug?`나: ${G.myAug.icon}${G.myAug.name}`:'';
+  if(opBadge)opBadge.textContent=G.oppAug?`상대: ${G.oppAug.icon}${G.oppAug.name}`:'';
+  drawGame(); updateGameUI(); initGameDrag(); pollForMoves();
+}
+
+/* ============================================================ DRAG */
+function initGameDrag(){
+  const cv=document.getElementById('game-canvas'); if(!cv)return;
+  cv.onmousedown=onDragStart;
+  cv.onclick=null;
+  document.addEventListener('mousemove',onDragMove);
+  document.addEventListener('mouseup',onDragEnd);
+  cv.ontouchstart=e=>{e.preventDefault();const t=e.touches[0];onDragStart({clientX:t.clientX,clientY:t.clientY});};
+  cv.ontouchmove=e=>{e.preventDefault();const t=e.touches[0];onDragMove({clientX:t.clientX,clientY:t.clientY});};
+  cv.ontouchend=e=>{e.preventDefault();onDragEnd(e);};
+}
+function cvPos(e){
+  const r=document.getElementById('game-canvas').getBoundingClientRect();
+  return {px:e.clientX-r.left,py:e.clientY-r.top};
+}
+function onDragStart(e){
+  if(!isMyTurn()||G.winner||G.isAnimating)return;
+  const {px,py}=cvPos(e);
+  const stone=G.allStones.find(s=>s.owner==='me'&&Math.hypot(s.px-px,s.py-py)<R*1.6);
+  if(!stone)return;
+  G.dragging={stone,startPx:stone.px,startPy:stone.py,curPx:px,curPy:py};
+  document.body.style.cursor='grabbing';
+}
+function onDragMove(e){
+  if(!G.dragging)return;
+  const {px,py}=cvPos(e);
+  G.dragging.curPx=px; G.dragging.curPy=py; drawGame();
+}
+function onDragEnd(e){
+  if(!G.dragging)return;
+  const {stone,startPx,startPy,curPx,curPy}=G.dragging;
+  G.dragging=null; document.body.style.cursor='default';
+  const dx=curPx-startPx, dy=curPy-startPy, dist=Math.hypot(dx,dy);
+  if(dist<8){drawGame();return;}
+  const nx=-dx/dist, ny=-dy/dist;
+  shoot(stone,nx,ny,Math.min(dist/CELL*1.5,9));
+}
+
+/* ============================================================ PHYSICS */
+async function shoot(stone,nx,ny,power){
+  if(G.isAnimating)return;
+  G.isAnimating=true;
+  const shotData={stones:G.allStones.map(s=>({...s})),barriers:G.barriers,shooterPx:stone.px,shooterPy:stone.py,nx,ny,power,shotTs:Date.now()};
+  const room=await loadRoom(G.roomCode);
+  if(room){room.pendingShot=shotData;room.pendingShotSeen=false;await saveRoom(room);}
+  runPhysics(G.allStones,G.barriers,stone.px,stone.py,nx,ny,power,true);
+}
+
+function runPhysics(stonesSnap,barriersSnap,spx,spy,nx,ny,power,isMe){
+  const cv=document.getElementById('game-canvas'); if(!cv)return;
+  const ctx=cv.getContext('2d');
+  let phys=stonesSnap.map(s=>({...s,vx:Math.abs(s.px-spx)<1&&Math.abs(s.py-spy)<1?nx*power*CELL*LAUNCH:0,vy:Math.abs(s.px-spx)<1&&Math.abs(s.py-spy)<1?ny*power*CELL*LAUNCH:0,alive:true}));
+  let frame=0;
+
+  function step(){
+    frame++;
+    // Move + friction
+    for(const s of phys){
+      if(!s.alive)continue;
+      s.px+=s.vx; s.py+=s.vy; s.vx*=FRICTION; s.vy*=FRICTION;
+    }
+    // Barrier collision (resolve before stone-stone)
+    for(const s of phys){
+      if(!s.alive)continue;
+      for(const b of barriersSnap){
+        const dx=s.px-b.px, dy=s.py-b.py;
+        const dist=Math.hypot(dx,dy);
+        const minD=R+CELL*0.42; // stone radius + half barrier block width
+        if(dist<minD&&dist>0.01){
+          const nx2=dx/dist, ny2=dy/dist;
+          // Push stone out
+          s.px=b.px+nx2*minD; s.py=b.py+ny2*minD;
+          // Reflect velocity
+          const dot=s.vx*nx2+s.vy*ny2;
+          if(dot<0){s.vx-=2*dot*nx2; s.vy-=2*dot*ny2;}
+          s.vx*=0.6; s.vy*=0.6; // energy loss on bounce
+        }
+      }
+    }
+    // Stone-stone elastic collision
+    for(let i=0;i<phys.length;i++){
+      if(!phys[i].alive)continue;
+      for(let j=i+1;j<phys.length;j++){
+        if(!phys[j].alive)continue;
+        const a=phys[i],b=phys[j];
+        const dx=b.px-a.px,dy=b.py-a.py,d=Math.hypot(dx,dy),minD=R*2;
+        if(d<minD&&d>0.01){
+          const nx2=dx/d,ny2=dy/d;
+          const dv=(a.vx-b.vx)*nx2+(a.vy-b.vy)*ny2;
+          if(dv>0){a.vx-=dv*nx2;a.vy-=dv*ny2;b.vx+=dv*nx2;b.vy+=dv*ny2;}
+          const ov=(minD-d)/2;
+          a.px-=nx2*ov;a.py-=ny2*ov;b.px+=nx2*ov;b.py+=ny2*ov;
+        }
+      }
+    }
+    // Board boundary — remove if out
+    for(const s of phys){
+      if(!s.alive)continue;
+      if(s.px<BMIN||s.px>BMAX||s.py<BMIN||s.py>BMAX)s.alive=false;
+    }
+
+    // Render frame
+    drawBoardBase(ctx);
+    drawBarriers(ctx,barriersSnap);
+    for(const s of phys){if(s.alive)drawStoneAt(ctx,s.px,s.py,s.color,s.tag);}
+
+    const moving=phys.filter(s=>s.alive&&(Math.abs(s.vx)>STOP||Math.abs(s.vy)>STOP));
+    if(moving.length===0||frame>=MAX_F){
+      G.allStones=phys.filter(s=>s.alive).map(s=>({id:s.id,px:s.px,py:s.py,color:s.color,owner:s.owner,tag:s.tag}));
+      G.isAnimating=false;
+      if(isMe)finalizeMyMove(); else finalizeOppMove();
+      return;
+    }
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* ============================================================ AUG EFFECTS (post-settle) */
+function applyAugEffects(){
+  const as=G.augState;
+  // SUICIDER: check contact with opp stones, explode
+  G.allStones.filter(s=>s.owner==='me'&&s.tag==='suicider').forEach(bomber=>{
+    const hit=G.allStones.find(s=>s.owner==='opp'&&Math.hypot(s.px-bomber.px,s.py-bomber.py)<R*2.4);
+    if(!hit)return;
+    const BLAST=CELL*3.5;
+    G.allStones.forEach(s=>{
+      if(s===bomber)return;
+      const d=Math.hypot(s.px-bomber.px,s.py-bomber.py);
+      if(d<BLAST&&d>0.5){
+        const ang=Math.atan2(s.py-bomber.py,s.px-bomber.px);
+        const f=(1-d/BLAST)*CELL*4;
+        s.px+=Math.cos(ang)*f; s.py+=Math.sin(ang)*f;
+      }
+    });
+    bomber._dead=true;
+  });
+  // MAGNET: pull opp stones 1 cell per turn
+  G.allStones.filter(s=>s.owner==='me'&&s.tag==='magnet').forEach(mag=>{
+    G.allStones.filter(s=>s.owner==='opp').forEach(opp=>{
+      const d=Math.hypot(opp.px-mag.px,opp.py-mag.py);
+      if(d<CELL*2.5&&d>R*2){
+        const ang=Math.atan2(mag.py-opp.py,mag.px-opp.px);
+        opp.px+=Math.cos(ang)*CELL*0.85; opp.py+=Math.sin(ang)*CELL*0.85;
+      }
+    });
+  });
+  G.allStones.filter(s=>s.owner==='opp'&&s.tag==='magnet').forEach(mag=>{
+    G.allStones.filter(s=>s.owner==='me').forEach(mine=>{
+      const d=Math.hypot(mine.px-mag.px,mine.py-mag.py);
+      if(d<CELL*2.5&&d>R*2){
+        const ang=Math.atan2(mag.py-mine.py,mag.px-mine.px);
+        mine.px+=Math.cos(ang)*CELL*0.85; mine.py+=Math.sin(ang)*CELL*0.85;
+      }
+    });
+  });
+  // WESTWIND — my wind
+  if(as.windDir){
+    if(!as.windActive){as.windActive=true;}
+    else applyWind(as.windDir);
+  }
+  // OPP WESTWIND
+  if(as.oppWindDir){
+    if(!as.oppWindActive){as.oppWindActive=true;}
+    else applyWind(as.oppWindDir);
+  }
+  // Remove dead stones, handle boundary + KING rule
+  const myKing=G.allStones.find(s=>s.owner==='me'&&s.tag==='king');
+  G.allStones=G.allStones.filter(s=>{
+    if(s._dead)return false;
+    if(s.px<BMIN||s.px>BMAX||s.py<BMIN||s.py>BMAX){
+      if(s.tag==='king'){G.winner=s.owner==='me'?'opp':'me';return false;}
+      if(s.owner==='me'&&myKing&&!G.winner){
+        // Respawn near king
+        s.px=myKing.px+(Math.random()-.5)*CELL*1.5;
+        s.py=myKing.py+CELL*1.2;
+        return true;
+      }
+      return false;
+    }
+    return true;
+  });
+}
+function applyWind(dir){
+  const dx=dir==='left'?-CELL:dir==='right'?CELL:0;
+  const dy=dir==='up'?-CELL:dir==='down'?CELL:0;
+  G.allStones.forEach(s=>{s.px+=dx;s.py+=dy;});
+}
+
+function checkWin(){
+  if(G.winner)return;
+  const myLeft=G.allStones.filter(s=>s.owner==='me').length;
+  const opLeft=G.allStones.filter(s=>s.owner==='opp').length;
+  if(opLeft===0)G.winner='me';
+  if(myLeft===0)G.winner='opp';
+}
+
+/* ============================================================ TURN FLOW */
+async function finalizeMyMove(){
+  G.selectedStone=null;
+  applyAugEffects(); checkWin(); drawGame();
+  if(G.winner){updateGameUI();showWinner(G.winner);return;}
+
+  const msg=document.getElementById('game-msg');
+  msg.textContent='돌 정지 확인 중...';
+  await delay(700);
+  msg.textContent='2초 후 다음 턴...';
+  await delay(700);
+  msg.textContent='1초 후 다음 턴...';
+  await delay(600);
+
+  const nextTurn=G.currentTurn==='black'?'white':'black';
+  const room=await loadRoom(G.roomCode);
+  if(room){
+    room.lastMove={allStones:G.allStones,barriers:G.barriers,augState:G.augState,nextTurn,winner:G.winner,ts:Date.now()};
+    await saveRoom(room);
+  }
+  G.currentTurn=nextTurn; drawGame(); updateGameUI();
+}
+
+async function finalizeOppMove(){
+  applyAugEffects(); checkWin(); drawGame();
+  if(G.winner){updateGameUI();showWinner(G.winner);return;}
+  const msg=document.getElementById('game-msg');
+  msg.textContent='상대 이동 완료!';
+  await delay(2000);
+  // Sync from authoritative room state
+  const room=await loadRoom(G.roomCode);
+  if(room?.lastMove){
+    G.allStones=room.lastMove.allStones.map(s=>({...s,owner:s.owner==='me'?'opp':'me'}));
+    G.barriers=room.lastMove.barriers||G.barriers;
+    if(room.lastMove.augState){
+      const ras=room.lastMove.augState;
+      // Flip wind perspective
+      const mir={up:'down',down:'up',left:'right',right:'left'};
+      G.augState.windDir=ras.oppWindDir||null;
+      G.augState.windActive=ras.oppWindActive||false;
+      G.augState.oppWindDir=ras.windDir?mir[ras.windDir]:null;
+      G.augState.oppWindActive=ras.windActive||false;
+    }
+    G.winner=room.lastMove.winner;
+    if(G.winner==='me')G.winner='opp'; else if(G.winner==='opp')G.winner='me';
+    G.currentTurn=room.lastMove.nextTurn;
+  } else {
+    G.currentTurn=G.currentTurn==='black'?'white':'black';
+  }
+  drawGame(); updateGameUI();
+  if(G.winner)showWinner(G.winner);
+}
+
+function pollForMoves(){
+  clearInterval(pollTimer);
+  let lastShotTs=0;
+  pollTimer=setInterval(async()=>{
+    if(G.winner){clearInterval(pollTimer);return;}
+    if(isMyTurn()||G.isAnimating)return;
+    const room=await loadRoom(G.roomCode); if(!room)return;
+    if(room.pendingShot&&room.pendingShot.shotTs!==lastShotTs&&!room.pendingShotSeen){
+      lastShotTs=room.pendingShot.shotTs;
+      G.isAnimating=true;
+      const remapped=room.pendingShot.stones.map(s=>({...s,owner:s.owner==='me'?'opp':'me'}));
+      G.allStones=remapped;
+      room.pendingShotSeen=true; await saveRoom(room);
+      document.getElementById('game-msg').textContent='상대가 이동 중...';
+      runPhysics(remapped,room.pendingShot.barriers||G.barriers,room.pendingShot.shooterPx,room.pendingShot.shooterPy,room.pendingShot.nx,room.pendingShot.ny,room.pendingShot.power,false);
+    }
+  },1200);
+}
+
+function delay(ms){return new Promise(r=>setTimeout(r,ms));}
+function isMyTurn(){return G.currentTurn===G.myColor;}
+function updateGameUI(){
+  const myCount=G.allStones.filter(s=>s.owner==='me').length;
+  const opCount=G.allStones.filter(s=>s.owner==='opp').length;
+  const myIsBlack=G.myColor==='black';
+  document.getElementById('cnt-b').textContent=myIsBlack?myCount:opCount;
+  document.getElementById('cnt-w').textContent=myIsBlack?opCount:myCount;
+  const pill=document.getElementById('turn-pill');
+  if(isMyTurn()){pill.textContent='🎯 내 차례';pill.classList.add('my-turn');}
+  else{pill.textContent='⏳ 상대 차례';pill.classList.remove('my-turn');}
+  document.getElementById('game-msg').textContent=isMyTurn()?`내 돌을 드래그해서 튕기세요`:'상대방이 이동 중...';
+}
+function showWinner(w){
+  clearInterval(pollTimer);
+  const won=w==='me';
+  const div=document.createElement('div');
+  div.className='modal-bg';
+  div.innerHTML=`<div class="modal-box">
+    <h2 style="color:${won?'#ffd700':'#ff4422'}">${won?'🏆 승리!':'💀 패배'}</h2>
+    <p>${won?'상대의 돌을 모두 몰아냈습니다!':'내 돌이 모두 쫓겨났습니다.'}</p>
+    <button class="action-btn primary" onclick="this.closest('.modal-bg').remove();goMain()">처음으로</button>
+  </div>`;
+  document.body.appendChild(div);
+}
+
+/* ============================================================ DRAW */
+function drawBoardBase(ctx){
+  ctx.clearRect(0,0,BPX,BPX);
+  ctx.fillStyle='#c8975a'; ctx.fillRect(0,0,BPX,BPX);
+  ctx.save();
+  for(let i=0;i<50;i++){
+    const x1=(i*37+17)%BPX,x2=(i*53+29)%BPX;
+    ctx.strokeStyle=`rgba(${i%2?170:110},${i%3?120:80},${i%2?50:35},.055)`;
+    ctx.lineWidth=.6; ctx.beginPath(); ctx.moveTo(x1,0); ctx.lineTo(x2,BPX); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle='#6a3e18'; ctx.lineWidth=1;
+  for(let i=1;i<=BN;i++){
+    ctx.beginPath();ctx.moveTo(i*CELL,CELL);ctx.lineTo(i*CELL,BN*CELL);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(CELL,i*CELL);ctx.lineTo(BN*CELL,i*CELL);ctx.stroke();
+  }
+  [3,5,7].forEach(si=>[3,5,7].forEach(sj=>{
+    ctx.fillStyle='#6a3e18';ctx.beginPath();ctx.arc(si*CELL,sj*CELL,3.5,0,Math.PI*2);ctx.fill();
+  }));
+}
+
+function drawBarriers(ctx,barriers){
+  if(!barriers)return;
+  barriers.forEach(b=>{
+    const isOpp=b.owner==='opp';
+    ctx.save();
+    ctx.fillStyle=isOpp?'rgba(200,80,80,.85)':'rgba(120,100,60,.92)';
+    ctx.strokeStyle=isOpp?'#cc4444':'#5a3a10';
+    ctx.lineWidth=2;
+    const hw=CELL*.46, hh=CELL*.28;
+    ctx.fillRect(b.px-hw,b.py-hh,hw*2,hh*2);
+    ctx.strokeRect(b.px-hw,b.py-hh,hw*2,hh*2);
+    // Brick pattern
+    ctx.strokeStyle=isOpp?'rgba(255,100,100,.4)':'rgba(0,0,0,.2)';
+    ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(b.px-hw,b.py);ctx.lineTo(b.px+hw,b.py);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(b.px,b.py-hh);ctx.lineTo(b.px,b.py);ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function drawStoneAt(ctx,px,py,color,tag){
+  // Shadow
+  ctx.beginPath();ctx.arc(px+1.5,py+2,R,0,Math.PI*2);
+  ctx.fillStyle='rgba(0,0,0,.32)';ctx.fill();
+  // Stone body
+  if(color==='black'){
+    const g=ctx.createRadialGradient(px-R*.32,py-R*.38,R*.04,px,py,R);
+    g.addColorStop(0,'#666');g.addColorStop(.35,'#1c1c1c');g.addColorStop(1,'#000');
+    ctx.beginPath();ctx.arc(px,py,R,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+    ctx.beginPath();ctx.arc(px-R*.28,py-R*.3,R*.22,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,.2)';ctx.fill();
+  } else {
+    const g=ctx.createRadialGradient(px-R*.3,py-R*.36,R*.04,px,py,R);
+    g.addColorStop(0,'#fff');g.addColorStop(.45,'#eae7e2');g.addColorStop(1,'#c6c2ba');
+    ctx.beginPath();ctx.arc(px,py,R,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+    ctx.strokeStyle='#aaa';ctx.lineWidth=.8;ctx.stroke();
+    ctx.beginPath();ctx.arc(px-R*.28,py-R*.3,R*.2,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,.72)';ctx.fill();
+  }
+  // Tag overlay
+  if(tag){
+    const icons={king:'👑',suicider:'💣',magnet:'🧲',westwind:'💨',barricade:'🧱'};
+    const em=icons[tag];
+    if(em){
+      ctx.font=`${R*1.05}px serif`;
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(em,px,py+R*.05);
+    }
+    // Colored ring
+    const ringColors={king:'#ffd700',suicider:'#ff3300',magnet:'#44aaff'};
+    if(ringColors[tag]){
+      ctx.beginPath();ctx.arc(px,py,R+3,0,Math.PI*2);
+      ctx.strokeStyle=ringColors[tag];ctx.lineWidth=2.5;ctx.stroke();
+    }
+    // Magnet range indicator
+    if(tag==='magnet'){
+      ctx.beginPath();ctx.arc(px,py,CELL*2.5,0,Math.PI*2);
+      ctx.strokeStyle='rgba(100,180,255,.3)';ctx.lineWidth=1.5;ctx.setLineDash([5,5]);
+      ctx.stroke();ctx.setLineDash([]);
+    }
+  }
+}
+
+function drawWindArrow(ctx,dir,col){
+  if(!dir)return;
+  ctx.save();ctx.globalAlpha=.45;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=3;
+  const mid=BPX/2;
+  let x1,y1,x2,y2;
+  if(dir==='up'){x1=mid;y1=BN*CELL;x2=mid;y2=CELL;}
+  else if(dir==='down'){x1=mid;y1=CELL;x2=mid;y2=BN*CELL;}
+  else if(dir==='left'){x1=BN*CELL;y1=mid;x2=CELL;y2=mid;}
+  else{x1=CELL;y1=mid;x2=BN*CELL;y2=mid;}
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  const ang=Math.atan2(y2-y1,x2-x1);
+  ctx.beginPath();ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-18*Math.cos(ang-.4),y2-18*Math.sin(ang-.4));
+  ctx.lineTo(x2-18*Math.cos(ang+.4),y2-18*Math.sin(ang+.4));
+  ctx.closePath();ctx.fill();ctx.restore();
+}
+
+function drawGame(){
+  const cv=document.getElementById('game-canvas'); if(!cv)return;
+  const ctx=cv.getContext('2d');
+  drawBoardBase(ctx);
+  // Wind arrows
+  if(G.augState){
+    if(G.augState.windDir)drawWindArrow(ctx,G.augState.windDir,'rgba(100,180,255,.8)');
+    if(G.augState.oppWindDir)drawWindArrow(ctx,G.augState.oppWindDir,'rgba(255,100,100,.8)');
+  }
+  // Barriers
+  drawBarriers(ctx,G.barriers);
+  // Stones
+  G.allStones.forEach(s=>{
+    const isDragging=G.dragging&&G.dragging.stone===s;
+    ctx.save();ctx.globalAlpha=isDragging?.38:1;
+    drawStoneAt(ctx,s.px,s.py,s.color,s.tag);
+    ctx.restore();
+  });
+  // Drag arrow
+  if(G.dragging){
+    const {stone,startPx,startPy,curPx,curPy}=G.dragging;
+    const dx=curPx-startPx,dy=curPy-startPy,dist=Math.hypot(dx,dy);
+    if(dist>6){
+      const nx=-dx/dist,ny=-dy/dist,power=Math.min(dist/CELL*1.5,9);
+      ctx.save();
+      ctx.globalAlpha=.7;ctx.strokeStyle='#ff8800';ctx.lineWidth=2.5;ctx.setLineDash([5,4]);
+      ctx.beginPath();ctx.moveTo(startPx,startPy);ctx.lineTo(curPx,curPy);ctx.stroke();ctx.setLineDash([]);
+      const arrowLen=Math.min(dist*.8,80);
+      const ax=startPx+nx*arrowLen,ay=startPy+ny*arrowLen;
+      ctx.strokeStyle='#ffd700';ctx.lineWidth=2;ctx.globalAlpha=.9;
+      ctx.beginPath();ctx.moveTo(startPx,startPy);ctx.lineTo(ax,ay);ctx.stroke();
+      const ang=Math.atan2(ny,nx);
+      ctx.fillStyle='#ffd700';ctx.beginPath();ctx.moveTo(ax,ay);
+      ctx.lineTo(ax-12*Math.cos(ang-.4),ay-12*Math.sin(ang-.4));
+      ctx.lineTo(ax-12*Math.cos(ang+.4),ay-12*Math.sin(ang+.4));
+      ctx.closePath();ctx.fill();
+      // Ghost landing
+      const lx=Math.max(CELL*.5,Math.min(BPX-CELL*.5,startPx+nx*power*CELL));
+      const ly=Math.max(CELL*.5,Math.min(BPX-CELL*.5,startPy+ny*power*CELL));
+      ctx.globalAlpha=.3;drawStoneAt(ctx,lx,ly,stone.color,null);
+      ctx.restore();
+    }
+    ctx.save();drawStoneAt(ctx,startPx,startPy,stone.color,stone.tag);ctx.restore();
+  }
+}
+</script>
+</body>
+</html>
