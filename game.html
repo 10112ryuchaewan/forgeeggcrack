@@ -199,14 +199,17 @@ function loadScript(src){
 async function saveRoom(room){
   try{
     const sb=await getSB();
-    await sb.from('rooms').upsert({code:room.code, data:room},{onConflict:'code'});
+    const {error}=await sb.from('rooms').upsert({code:room.code, data:room},{onConflict:'code'});
+    if(error)console.error('saveRoom error',error);
   }catch(e){console.error('saveRoom failed',e);}
 }
 async function loadRoom(code){
   try{
     const sb=await getSB();
-    const {data,error}=await sb.from('rooms').select('data').eq('code',code).single();
-    if(error||!data)return null;
+    // maybeSingle() returns null instead of 406 when row not found
+    const {data,error}=await sb.from('rooms').select('data').eq('code',code).maybeSingle();
+    if(error){console.error('loadRoom error',error);return null;}
+    if(!data)return null;
     return data.data;
   }catch(e){console.error('loadRoom failed',e);}
   return null;
